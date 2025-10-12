@@ -1,13 +1,8 @@
 {
   "version": 2,
   "functions": {
-    "api/proxy.php": {
-      "runtime": "vercel-php@0.6.0"
-    }
-  },
-  "build": {
-    "env": {
-      "NODE_VERSION": "20"
+    "api/proxy.js": {
+      "runtime": "nodejs20.x"
     }
   }
 }
