@@ -2,7 +2,11 @@
   "version": 2,
   "functions": {
     "api/proxy.php": {
-      "runtime": "vercel-php@0.6.0"
+      "runtime": "vercel-php@0.6.0",
+      "environment": {
+        "NODEJS_RUNTIME": "nodejs20.x"
+      }
     }
   }
 }
+
