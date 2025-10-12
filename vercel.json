@@ -2,7 +2,13 @@
   "version": 2,
   "functions": {
     "api/proxy.js": {
-      "runtime": "nodejs20.x"
+      "runtime": "nodejs22.x"
     }
-  }
+  },
+  "routes": [
+    {
+      "src": "/api/(.*)",
+      "dest": "/api/$1"
+    }
+  ]
 }
