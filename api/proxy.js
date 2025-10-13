@@ -1,9 +1,14 @@
 // api/proxy.js
+export const config = { api: { bodyParser: false } };
 
-// Não parsear automaticamente (precisamos do corpo cru, inclusive multipart)
-export const config = {
-  api: { bodyParser: false },
-};
+async function readBuffer(req) {
+  return await new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
 
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -11,45 +16,28 @@ export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
   if (req.method === "OPTIONS") return res.status(200).end();
-  if (req.method !== "POST") {
-    return res.status(405).json({ error: "Método não permitido" });
-  }
+  if (req.method !== "POST")   return res.status(405).json({ error: "Método não permitido" });
 
   const apiKey = process.env.MANUS_API_KEY;
-  if (!apiKey) {
-    return res.status(401).json({ error: "MANUS_API_KEY não configurada no Vercel" });
-  }
+  if (!apiKey) return res.status(401).json({ error: "MANUS_API_KEY não configurada" });
 
   try {
-    // 🔥 Lê o corpo cru (Buffer), independentemente de JSON/multipart
-    const chunks = [];
-    for await (const chunk of req) chunks.push(chunk);
-    const rawBodyBuf = Buffer.concat(chunks);
+    const body = await readBuffer(req);
 
-    if (!rawBodyBuf.length) {
-      return res.status(400).json({ error: "Payload vazio recebido pelo proxy." });
-    }
-
-    // Preserva o Content-Type original
-    const contentType = req.headers["content-type"] || "application/octet-stream";
-
-    // Repassa p/ Manus **sem** alterar nada
-    const upstream = await fetch("https://api.manus.im/v1/tasks", {
+    const upstream = "https://api.manus.ai/v1/tasks"; // endpoint oficial
+    const r = await fetch(upstream, {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${apiKey}`,
-        "Content-Type": contentType, // 👈 mantém JSON ou multipart
+        "Content-Type": "application/json",
+        "API_KEY": apiKey, // <- conforme docs
       },
-      body: rawBodyBuf,
+      body
     });
 
-    const text = await upstream.text();
-    let data;
-    try { data = JSON.parse(text); } catch { data = { raw: text }; }
-
-    return res.status(upstream.status).json(data);
-  } catch (err) {
-    console.error("Erro no proxy:", err);
-    return res.status(500).json({ error: "Erro ao conectar à Manus", details: err.message });
+    const data = await r.json().catch(() => ({}));
+    return res.status(r.status).json(data);
+  } catch (e) {
+    console.error("Proxy error:", e);
+    return res.status(500).json({ error: "Erro ao conectar à Manus", details: String(e) });
   }
 }
